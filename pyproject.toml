@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "change-brazil-mvp"
+version = "0.1.0"
+description = "MVP (Python + Neo4j) to analyze Brazilian Chamber deputies' expenses with explainable indicators."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "httpx==0.27.2",
+  "fastapi==0.115.6",
+  "neo4j==5.26.0",
+  "pydantic==2.10.3",
+  "python-dotenv==1.0.1",
+  "typer==0.15.1",
+  "rich==13.9.4",
+  "uvicorn==0.34.0",
+]
+
+[project.scripts]
+change-brazil-mvp = "change_brazil_mvp.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+
