@@ -1,0 +1,15 @@
+aws_region       = "us-east-1"
+project          = "dinheiro-do-povo"
+env              = "poc"
+owner            = "<OWNER_EMAIL_OR_USERNAME>"
+instance_type    = "t3.small"
+ssh_allowed_cidr = "<YOUR_IP>/32" # or "" to disable SSH ingress
+
+# Secrets: keep them OUT of git. Put real values in infra/terraform/terraform.tfvars (ignored)
+ingest_api_key       = "<INGEST_API_KEY>"
+aura_neo4j_uri       = "neo4j+s://<AURA_INSTANCE>.databases.neo4j.io"
+aura_neo4j_user      = "neo4j"
+aura_neo4j_password  = "<NEO4J_PASSWORD>"
+ssh_key_name         = "<AWS_KEY_PAIR_NAME>" # or "" if you don't use SSH
+artifacts_bucket_name = "<S3_BUCKET_NAME>"   # optional; "" => Terraform creates one
+
