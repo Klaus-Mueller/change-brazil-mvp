@@ -24,11 +24,11 @@ infra/terraform/key/
 *.pem
 *.ppk
 
-dist/
+frontend/dist/
 build/
 *.egg-info/
 
 
-docs/
+.docs/*
 
 
