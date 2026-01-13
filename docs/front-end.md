@@ -52,7 +52,6 @@ npm run preview
   - Top 10 fornecedores
   - Filtros: **ano** (default: último ano completo), **mês** (opcional) e **UF** (opcional)
 - **`/apoie`**: página de apoio (Pix):
-  - exibe chave Pix `dinheirodopovobrasil@gmail.com`
   - botão “Copiar”
 - **`/buscar`**: busca por deputado (`GET /deputados/search`) + filtros de período (**ano/mês**) + `limit`.
   - Clicar em um resultado navega para o dashboard com `?ano=YYYY&mes=MM` (quando preenchido).

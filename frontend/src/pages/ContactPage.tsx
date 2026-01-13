@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-const CONTACT_EMAIL = "dinheirodopovobrasil@gmail.com";
+const CONTACT_EMAIL = "xxxxxx@gmail.com";
 
 function encodeMailto(s: string) {
   return encodeURIComponent(s).replace(/%20/g, "+");

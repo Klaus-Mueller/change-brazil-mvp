@@ -182,7 +182,7 @@ No seu provedor DNS (Registro.br / Cloudflare / Route53):
 Na EC2 (via SSH/SSM):
 
 ```bash
-sudo sed -i 's/server_name _;/server_name dinheirodopovo.com.br www.dinheirodopovo.com.br;/' /etc/nginx/sites-available/dinheiro-do-povo
+sudo sed -i 's/server_name _;/server_name xxxxx.com.br www.xxxxxx.com.br;/' /etc/nginx/sites-available/dinheiro-do-povo
 sudo nginx -t
 sudo systemctl reload nginx
 ```
@@ -195,15 +195,15 @@ Na EC2:
 sudo apt-get update -y
 sudo apt-get install -y certbot python3-certbot-nginx
 sudo certbot --nginx \
-  -d dinheirodopovo.com.br -d www.dinheirodopovo.com.br \
-  -m dinheirodopovobrasil@gmail.com --agree-tos --non-interactive --redirect
+  -d xxxxxx.com.br -d www.xxxxxx.com.br \
+  -m xxxxx@gmail.com --agree-tos --non-interactive --redirect
 ```
 
 #### 4) Testes (produção)
 
 ```bash
-curl -I https://dinheirodopovo.com.br/
-curl -I https://dinheirodopovo.com.br/api/health
+curl -I https://xxxxx.com.br/
+curl -I https://xxxxx.com.br/api/health
 ```
 
 #### 5) Renovação automática

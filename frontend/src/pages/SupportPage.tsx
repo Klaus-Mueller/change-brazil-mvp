@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-const PIX_KEY = "dinheirodopovobrasil@gmail.com";
+const PIX_KEY = "xxxxxx@gmail.com";
 
 function CopyButton({ text }: { text: string }) {
   const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
