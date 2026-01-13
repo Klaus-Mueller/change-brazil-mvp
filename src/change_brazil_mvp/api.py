@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import json
 import logging
+import secrets
+from pathlib import Path
 from time import perf_counter
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 
 from .analysis import AnalysisSource, build_report
 from .camara_api import CamaraApiClient
@@ -31,12 +34,47 @@ from .transform import parse_deputy_from_detail, parse_event, parse_expense
 
 
 logger = logging.getLogger(__name__)
+if not logging.getLogger().handlers:
+    logging.basicConfig(level=logging.INFO)
+
+
+def require_ingest_key(
+    x_ingest_key: Optional[str] = Header(default=None, alias="X-Ingest-Key"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> None:
+    """
+    Protects ingestion endpoints with an admin API key.
+
+    Configure via env var: INGEST_API_KEY
+    Provide via:
+      - X-Ingest-Key: <key>
+      - Authorization: Bearer <key>
+    """
+    s = load_settings()
+    expected = (s.ingest_api_key or "").strip()
+    if not expected:
+        # Fail closed to avoid accidentally exposing ingestion publicly.
+        raise HTTPException(status_code=500, detail="INGEST_API_KEY is not configured on the server.")
+
+    provided = (x_ingest_key or "").strip()
+    if not provided and authorization:
+        parts = authorization.strip().split()
+        if len(parts) == 2 and parts[0].lower() == "bearer":
+            provided = parts[1].strip()
+
+    if not provided or not secrets.compare_digest(provided, expected):
+        raise HTTPException(status_code=401, detail="Unauthorized.")
 
 app = FastAPI(
     title="change-brazil-mvp",
     version="0.1.0",
     description="Backend API for ingestion + explainable spending indicators (Neo4j).",
 )
+
+
+def _default_last_full_year() -> int:
+    # Default to the last complete year (avoid partial current-year data).
+    return datetime.now(timezone.utc).year - 1
 
 
 @app.get("/health")
@@ -46,8 +84,9 @@ def health() -> Dict[str, str]:
 
 @app.get("/overview")
 def overview(
-    ano: Optional[int] = Query(None, ge=1900, le=2100, description="Year filter (optional)"),
+    ano: Optional[int] = Query(None, ge=1900, le=2100, description="Year filter (default: last full year)"),
     mes: Optional[int] = Query(None, ge=1, le=12, description="Month filter (optional)"),
+    uf: Optional[str] = Query(None, min_length=2, max_length=2, description="UF filter (optional)"),
     limit: int = Query(10, ge=1, le=50, description="Top list size"),
     min_total_low: float = Query(1.0, ge=0, description="Minimum total to include in 'menos gastadores' list"),
 ) -> Dict[str, Any]:
@@ -57,6 +96,10 @@ def overview(
     - top spenders / low spenders
     - top suppliers
     """
+    if ano is None:
+        ano = _default_last_full_year()
+    if uf is not None:
+        uf = uf.strip().upper() or None
     s = load_settings()
     store = Neo4jStore(
         Neo4jConfig(
@@ -73,12 +116,12 @@ def overview(
     )
     try:
         driver = store._driver  # internal, OK for MVP
-        totals = overview_totals(driver, ano, mes)
-        top_spenders = top_deputies_by_total(driver, ano, mes, limit=limit, ascending=False, min_total=0.0)
-        low_spenders = top_deputies_by_total(driver, ano, mes, limit=limit, ascending=True, min_total=min_total_low)
-        suppliers = top_suppliers_global(driver, ano, mes, limit=limit)
+        totals = overview_totals(driver, ano, mes, uf=uf)
+        top_spenders = top_deputies_by_total(driver, ano, mes, uf=uf, limit=limit, ascending=False, min_total=0.0)
+        low_spenders = top_deputies_by_total(driver, ano, mes, uf=uf, limit=limit, ascending=True, min_total=min_total_low)
+        suppliers = top_suppliers_global(driver, ano, mes, uf=uf, limit=limit)
         return {
-            "period": {"ano": ano, "mes": mes},
+            "period": {"ano": ano, "mes": mes, "uf": uf},
             "totals": totals,
             "top_spenders": top_spenders,
             "low_spenders": low_spenders,
@@ -99,14 +142,19 @@ def _format_brl(value: float) -> str:
 
 @app.get("/posts/top-deputies")
 def post_top_deputies(
-    ano: int = Query(2025, ge=1900, le=2100, description="Year (default 2025)"),
+    ano: Optional[int] = Query(None, ge=1900, le=2100, description="Year (default: last full year)"),
     mes: Optional[int] = Query(None, ge=1, le=12, description="Optional month filter"),
+    uf: Optional[str] = Query(None, min_length=2, max_length=2, description="UF filter (optional)"),
     limit: int = Query(10, ge=1, le=50, description="Ranking size"),
 ) -> Dict[str, Any]:
     """
     Generate a ready-to-publish text post (no AI) for social media:
     Top N deputies by total expenses in the selected period.
     """
+    if ano is None:
+        ano = _default_last_full_year()
+    if uf is not None:
+        uf = uf.strip().upper() or None
     s = load_settings()
     store = Neo4jStore(
         Neo4jConfig(
@@ -123,17 +171,19 @@ def post_top_deputies(
     )
     try:
         driver = store._driver  # internal, OK for MVP
-        totals = overview_totals(driver, ano, mes)
-        ranking = top_deputies_by_total(driver, ano, mes, limit=limit, ascending=False, min_total=0.0)
+        totals = overview_totals(driver, ano, mes, uf=uf)
+        ranking = top_deputies_by_total(driver, ano, mes, uf=uf, limit=limit, ascending=False, min_total=0.0)
 
         period_label = f"{ano}/{mes:02d}" if mes else f"{ano}"
-        title = f"Top {min(limit, len(ranking))} deputados que mais gastaram em {period_label}"
+        uf_label = f" — {uf}" if uf else ""
+        title = f"Top {min(limit, len(ranking))} deputados que mais gastaram em {period_label}{uf_label}"
 
         lines = []
         lines.append(title)
         lines.append("")
+        scope = f"(UF {uf})" if uf else "(global)"
         lines.append(
-            f"Total (global) no período: {_format_brl(totals.get('total', 0.0))} • "
+            f"Total {scope} no período: {_format_brl(totals.get('total', 0.0))} • "
             f"Registros: {totals.get('expense_records', 0)} • "
             f"Deputados com despesas: {totals.get('deputies', 0)}"
         )
@@ -164,7 +214,7 @@ def post_top_deputies(
         return {
             "title": title,
             "text": text,
-            "period": {"ano": ano, "mes": mes},
+            "period": {"ano": ano, "mes": mes, "uf": uf},
             "data": {"ranking": ranking, "totals": totals},
             "sources": {
                 "generated_at": now,
@@ -188,12 +238,55 @@ def post_top_deputies(
         store.close()
 
 
+@app.get("/rankings/top-suppliers")
+def top_suppliers_ranking(
+    ano: Optional[int] = Query(None, ge=1900, le=2100, description="Year (default: last full year)"),
+    mes: Optional[int] = Query(None, ge=1, le=12, description="Optional month filter"),
+    uf: Optional[str] = Query(None, min_length=2, max_length=2, description="UF filter (optional)"),
+    limit: int = Query(10, ge=1, le=50, description="Ranking size"),
+) -> Dict[str, Any]:
+    """
+    Top N suppliers by total received in the selected period.
+    Note: UF filter is applied by the deputy's UF (payments made by deputies of that UF).
+    """
+    if ano is None:
+        ano = _default_last_full_year()
+    if uf is not None:
+        uf = uf.strip().upper() or None
+    s = load_settings()
+    store = Neo4jStore(
+        Neo4jConfig(
+            uri=s.neo4j_uri,
+            user=s.neo4j_user,
+            password=s.neo4j_password,
+            max_connection_lifetime_s=s.neo4j_max_connection_lifetime_s,
+            liveness_check_timeout_s=s.neo4j_liveness_check_timeout_s,
+            connection_acquisition_timeout_s=s.neo4j_connection_acquisition_timeout_s,
+            max_connection_pool_size=s.neo4j_max_connection_pool_size,
+            max_transaction_retry_time_s=s.neo4j_max_transaction_retry_time_s,
+            write_retries=s.neo4j_write_retries,
+        )
+    )
+    try:
+        driver = store._driver  # internal, OK for MVP
+        totals = overview_totals(driver, ano, mes, uf=uf)
+        suppliers = top_suppliers_global(driver, ano, mes, uf=uf, limit=limit)
+        return {
+            "period": {"ano": ano, "mes": mes, "uf": uf},
+            "totals": totals,
+            "top_suppliers": suppliers,
+        }
+    finally:
+        store.close()
+
+
 @app.get("/suppliers/{supplier_id}/expenses")
 def supplier_expenses(
     supplier_id: str,
     deputy_id: Optional[int] = Query(None, ge=1, description="Optional deputy filter"),
     ano: Optional[int] = Query(None, ge=1900, le=2100, description="Year filter (optional)"),
     mes: Optional[int] = Query(None, ge=1, le=12, description="Month filter (optional)"),
+    uf: Optional[str] = Query(None, min_length=2, max_length=2, description="UF filter (optional)"),
     limit: int = Query(200, ge=1, le=1000, description="Max expense rows to return"),
     skip: int = Query(0, ge=0, le=200000, description="Pagination offset"),
     order_by: str = Query("data", description="Ordering: 'data' or 'valor'"),
@@ -203,6 +296,8 @@ def supplier_expenses(
     Audit endpoint: list expense rows paid to a supplier, including url_documento links.
     """
     s = load_settings()
+    if uf is not None:
+        uf = uf.strip().upper() or None
     store = Neo4jStore(
         Neo4jConfig(
             uri=s.neo4j_uri,
@@ -222,13 +317,14 @@ def supplier_expenses(
         if not supplier:
             raise HTTPException(status_code=404, detail="Supplier not found in Neo4j.")
         deputy = fetch_deputy_profile(driver, deputy_id) if deputy_id is not None else None
-        totals = totals_for_supplier(driver, supplier_id, deputy_id, ano, mes)
+        totals = totals_for_supplier(driver, supplier_id, deputy_id, ano, mes, uf=uf)
         rows = expenses_for_supplier(
             driver,
             supplier_id,
             deputy_id,
             ano,
             mes,
+            uf=uf,
             limit=limit,
             skip=skip,
             order_by=order_by,
@@ -237,7 +333,7 @@ def supplier_expenses(
         return {
             "supplier": supplier,
             "deputy": deputy,
-            "period": {"ano": ano, "mes": mes},
+            "period": {"ano": ano, "mes": mes, "uf": uf},
             "totals": totals,
             "paging": {"limit": limit, "skip": skip, "returned": len(rows)},
             "order": {"by": order_by, "dir": order_dir},
@@ -362,6 +458,7 @@ def ingest_deputado(
     profile: bool = Query(False, description="Include ingestion performance breakdown"),
     ingest_expenses: bool = Query(True, description="Ingest despesas (expenses)"),
     ingest_events: bool = Query(False, description="Also ingest agenda events for the same year"),
+    _auth: None = Depends(require_ingest_key),
 ) -> Dict[str, Any]:
     """
     Fetch deputy profile + expenses from official API and upsert into Neo4j.
@@ -519,6 +616,12 @@ def ingest_all_deputados(
     include_details: bool = Query(False, description="Include per-deputy results in response (can be large)"),
     ingest_expenses: bool = Query(True, description="Ingest despesas (expenses) for each deputy"),
     ingest_events: bool = Query(False, description="Also ingest agenda events for each deputy for the same year"),
+    progress_every: int = Query(25, ge=1, le=500, description="Log/persist progress every N deputies"),
+    progress_path: Optional[str] = Query(
+        None,
+        description="Optional file path to persist progress snapshots as JSON (overwritten each update).",
+    ),
+    _auth: None = Depends(require_ingest_key),
 ) -> Dict[str, Any]:
     """
     Bulk ingestion:
@@ -553,8 +656,45 @@ def ingest_all_deputados(
     total_events_upserted = 0
     results = []
     errors = []
+    progress_file: Optional[Path] = None
+    if progress_path:
+        progress_file = Path(progress_path).expanduser().resolve()
+        progress_file.parent.mkdir(parents=True, exist_ok=True)
+
+    def persist_progress_snapshot(stage: str) -> None:
+        if not progress_file:
+            return
+        snapshot = {
+            "stage": stage,
+            "period": {"ano": ano, "mes": mes},
+            "processed": processed,
+            "succeeded": succeeded,
+            "failed": failed,
+            "rows_upserted_total": total_rows_upserted,
+            "event_rows_upserted_total": total_events_upserted,
+            "elapsed_s": perf_counter() - t0,
+            "expenses_enabled": bool(ingest_expenses),
+            "events_enabled": bool(ingest_events),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        tmp = progress_file.with_suffix(progress_file.suffix + ".tmp")
+        tmp.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(progress_file)
     try:
         store.init_schema()
+        logger.info(
+            "bulk ingest start: ano=%s mes=%s limit=%s skip=%s chunk_size=%s expenses=%s events=%s progress_every=%s progress_path=%s",
+            ano,
+            mes,
+            limit,
+            skip,
+            chunk_size,
+            ingest_expenses,
+            ingest_events,
+            progress_every,
+            str(progress_file) if progress_file else None,
+        )
+        persist_progress_snapshot("started")
 
         # Ensure we start from pagina=1 as requested; then follow anchor links via iter_deputados.
         # We do one explicit call to pagina=1 to align with the desired source URL, then we iterate.
@@ -574,7 +714,7 @@ def ingest_all_deputados(
                 continue
 
             processed += 1
-            if processed % 25 == 0:
+            if processed % progress_every == 0:
                 logger.info(
                     "bulk ingest progress: processed=%s succeeded=%s failed=%s elapsed_s=%.1f",
                     processed,
@@ -582,6 +722,7 @@ def ingest_all_deputados(
                     failed,
                     perf_counter() - t0,
                 )
+                persist_progress_snapshot("running")
             try:
                 deputy_payload = api.get_deputado(deputy_id)
                 deputy = parse_deputy_from_detail(deputy_payload)
@@ -656,6 +797,16 @@ def ingest_all_deputados(
             out["results"] = results
         if errors:
             out["errors"] = errors
+        logger.info(
+            "bulk ingest done: processed=%s succeeded=%s failed=%s rows_upserted_total=%s event_rows_upserted_total=%s duration_s=%.1f",
+            processed,
+            succeeded,
+            failed,
+            total_rows_upserted,
+            total_events_upserted,
+            out["duration_s"],
+        )
+        persist_progress_snapshot("finished")
         return out
     finally:
         api.close()

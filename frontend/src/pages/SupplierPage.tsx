@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, SupplierExpensesResponse, getSupplierExpenses } from "../api/client";
 import { Spinner } from "../components/Spinner";
 import { formatBRL } from "../utils/format";
+import { lastFullYear } from "../utils/date";
 
 function fmtDate(s?: string | null) {
   if (!s) return "—";
@@ -50,7 +51,7 @@ export function SupplierPage() {
       try {
         const payload = await getSupplierExpenses(supplierId, {
           deputy_id: deputyId,
-          ano,
+          ano: ano ?? lastFullYear(),
           mes,
           limit: 250,
           skip: 0,
@@ -78,7 +79,7 @@ export function SupplierPage() {
 
   const backToDeputy =
     deputyId && Number.isFinite(deputyId)
-      ? `/deputados/${deputyId}?ano=${ano || new Date().getFullYear()}${mes ? `&mes=${mes}` : ""}`
+      ? `/deputados/${deputyId}?ano=${ano ?? lastFullYear()}${mes ? `&mes=${mes}` : ""}`
       : null;
 
   return (

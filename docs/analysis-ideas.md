@@ -63,7 +63,7 @@ ORDER BY r.total DESC;
 
 ### 2) Concentração (fornecedores dominando o total)
 
-**Top 10 fornecedores (global):**
+**Top 10 fornecedores:**
 
 ```cypher
 MATCH (e:Expense)-[:PAID_TO]->(s:Supplier)

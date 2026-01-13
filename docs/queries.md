@@ -4,20 +4,28 @@ As queries “do produto” hoje estão implementadas em `src/change_brazil_mvp/
 
 ### 0) Visão geral (global)
 
-- **`overview_totals(ano?, mes?)`**
+- **`overview_totals(ano?, mes?, uf?)`**
   - **Retorna**: `{total, expense_records, deputies}`
   - **Usos**:
     - KPIs globais na página inicial (Visão geral)
+  - **Nota**:
+    - `uf` é opcional (2 letras). Quando informado, filtra por **UF do deputado**.
 
-- **`top_deputies_by_total(ano?, mes?, limit, ascending, min_total)`**
+- **`top_deputies_by_total(ano?, mes?, uf?, limit, ascending, min_total)`**
   - **Retorna**: lista de `{deputy_id, deputy_nome, partido, uf, foto, total, expense_records}`
   - **Usos**:
     - “Top gastadores” e “Top menos gastadores” na Visão geral
+    - Geração de posts (texto pronto) via endpoint `/posts/top-deputies`
+  - **Nota**:
+    - `uf` é opcional (2 letras). Quando informado, filtra por **UF do deputado**.
 
-- **`top_suppliers_global(ano?, mes?, limit)`**
+- **`top_suppliers_global(ano?, mes?, uf?, limit)`**
   - **Retorna**: lista de `{supplier_id, supplier_nome, total, expense_records, deputies}`
   - **Usos**:
-    - “Top fornecedores (global)” na Visão geral
+    - “Top fornecedores” na Visão geral (global ou por UF)
+    - Ranking de fornecedores via endpoint `/rankings/top-suppliers`
+  - **Nota**:
+    - `uf` é opcional (2 letras). Quando informado, filtra por **UF do deputado**.
 
 ### 1) Perfil do deputado
 
@@ -78,12 +86,16 @@ Estas queries são usadas pelo endpoint `GET /suppliers/{supplier_id}/expenses` 
 - **`fetch_supplier_profile(supplier_id)`**
   - **Retorna**: `{id, nome}`
 
-- **`totals_for_supplier(supplier_id, deputy_id?, ano?, mes?)`**
+- **`totals_for_supplier(supplier_id, deputy_id?, ano?, mes?, uf?)`**
   - **Retorna**: `{total, expense_records}`
+  - **Nota**:
+    - `uf` é opcional (2 letras). Quando informado (e `deputy_id` não estiver setado), filtra por **UF do deputado**.
 
-- **`expenses_for_supplier(supplier_id, deputy_id?, ano?, mes?, limit, skip)`**
+- **`expenses_for_supplier(supplier_id, deputy_id?, ano?, mes?, uf?, limit, skip)`**
   - **Retorna**: lista de despesas com campos úteis para auditoria:
     - `data_documento`, `tipo`, `valor`, `descricao`, `documento`, `url_documento`
+  - **Nota**:
+    - `uf` é opcional (2 letras). Quando informado (e `deputy_id` não estiver setado), filtra por **UF do deputado**.
 
 ### Queries exploratórias (Cypher) — agenda (Event) e “despesa vs agenda”
 

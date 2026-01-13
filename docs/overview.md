@@ -20,10 +20,10 @@ Endpoints usados no MVP:
 ### O que já funciona hoje
 
 - **Busca de deputados** por nome (via API oficial).
-- **Visão geral (global)**:
+- **Visão geral (global ou por UF)**:
   - KPIs globais do período (total, nº de registros, nº de deputados com despesas)
   - Top gastadores/menos gastadores
-  - Top fornecedores (global)
+  - Top fornecedores (global ou por UF)
 - **Ingestão**:
   - Por deputado (`deputy_id`) e ano (`ano` obrigatório), com filtro opcional de `mes`.
   - Em massa (todos os deputados), para popular a base no Neo4j.

@@ -11,6 +11,7 @@ import { Card } from "../components/Card";
 import { Spinner } from "../components/Spinner";
 import { InfoTooltip } from "../components/InfoTooltip";
 import { formatBRL, formatPct } from "../utils/format";
+import { lastFullYear } from "../utils/date";
 import {
   Bar,
   BarChart,
@@ -34,7 +35,7 @@ export function DeputyPage() {
 
   const initialAno = useMemo(() => {
     const v = sp.get("ano");
-    return v ? Number(v) : new Date().getFullYear();
+    return v ? Number(v) : lastFullYear();
   }, [sp]);
   const initialMes = useMemo(() => {
     const v = sp.get("mes");
@@ -320,47 +321,6 @@ export function DeputyPage() {
                   </tbody>
                 </table>
               </div>
-            </div>
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-1">
-            <div className="rounded-xl border border-emerald-100 bg-white p-4 shadow-sm">
-              <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
-                Fornecedores recorrentes
-                <InfoTooltip text="Fornecedores com múltiplos registros de despesa (recorrência) no período selecionado. Ajuda a priorizar revisão manual." />
-              </div>
-              {report.indicators.recurring_suppliers.length === 0 ? (
-                <div className="text-sm text-slate-500">Nenhum fornecedor recorrente no período.</div>
-              ) : (
-                <div className="overflow-auto">
-                  <table className="min-w-full text-sm">
-                    <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
-                      <tr>
-                        <th className="py-2 pr-4">Fornecedor</th>
-                        <th className="py-2 pr-4">Registros</th>
-                        <th className="py-2">Total</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {report.indicators.recurring_suppliers.slice(0, 10).map((r) => (
-                        <tr key={r.supplier_id}>
-                          <td className="py-2 pr-4">
-                            <Link
-                              className="text-emerald-700 hover:underline"
-                              to={supplierAuditLink(r.supplier_id)}
-                              title="Abrir auditoria do fornecedor"
-                            >
-                              {r.supplier_nome}
-                            </Link>
-                          </td>
-                          <td className="py-2 pr-4">{r.expense_records}</td>
-                          <td className="py-2">{formatBRL(r.total)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
             </div>
           </div>
 

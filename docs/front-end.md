@@ -49,8 +49,11 @@ npm run preview
 - **`/`**: **Visão geral** (home):
   - KPIs globais do período (total, nº de registros, nº de deputados com despesas)
   - Top 10 gastadores / top 10 menos gastadores
-  - Top 10 fornecedores (global)
-  - Filtros de período (**ano** obrigatório; **mês** opcional)
+  - Top 10 fornecedores
+  - Filtros: **ano** (default: último ano completo), **mês** (opcional) e **UF** (opcional)
+- **`/apoie`**: página de apoio (Pix):
+  - exibe chave Pix `dinheirodopovobrasil@gmail.com`
+  - botão “Copiar”
 - **`/buscar`**: busca por deputado (`GET /deputados/search`) + filtros de período (**ano/mês**) + `limit`.
   - Clicar em um resultado navega para o dashboard com `?ano=YYYY&mes=MM` (quando preenchido).
 - **`/deputados/:id`**: dashboard do deputado:
@@ -66,8 +69,8 @@ npm run preview
 - `GET /deputados/search?nome=...&limit=...`
 - `GET /deputados/{id}`
 - `GET /deputados/{id}/report?ano=...&mes=...`
-- `GET /overview?ano=...&mes=...`
-- `GET /suppliers/{supplier_id}/expenses?deputy_id=...&ano=...&mes=...&limit=...&skip=...`
+- `GET /overview?ano=...&mes=...&uf=SP`
+- `GET /suppliers/{supplier_id}/expenses?deputy_id=...&ano=...&mes=...&uf=SP&limit=...&skip=...`
 
 ### Estrutura relevante
 
@@ -78,6 +81,7 @@ npm run preview
   - `frontend/src/pages/SearchPage.tsx`
   - `frontend/src/pages/DeputyPage.tsx`
   - `frontend/src/pages/SupplierPage.tsx`
+  - `frontend/src/pages/SupportPage.tsx`
 - **Layout/UI**:
   - `frontend/src/components/Layout.tsx`
   - `frontend/src/components/Card.tsx`

@@ -205,6 +205,12 @@ def _period_where(var: str, ano: Optional[int], mes: Optional[int]) -> str:
     return f" AND {var}.ano = $ano AND {var}.mes = $mes"
 
 
+def _uf_where(var: str, uf: Optional[str]) -> str:
+    if not uf:
+        return ""
+    return f" AND {var}.uf = $uf"
+
+
 def fetch_supplier_profile(driver, supplier_id: str) -> Optional[Dict[str, Any]]:
     with driver.session() as session:
         rec = session.run(
@@ -222,21 +228,25 @@ def totals_for_supplier(
     deputy_id: Optional[int],
     ano: Optional[int],
     mes: Optional[int],
+    uf: Optional[str] = None,
 ) -> Dict[str, Any]:
     where = _period_where("e", ano, mes)
     deputy_where = "" if deputy_id is None else " AND e.deputy_id = $deputy_id"
+    uf_where = _uf_where("d", uf)
     with driver.session() as session:
         rec = session.run(
             f"""
             MATCH (s:Supplier {{id: $supplier_id}})
             MATCH (e:Expense)-[:PAID_TO]->(s)
-            WHERE 1=1 {where} {deputy_where}
+            MATCH (d:Deputy {{id: e.deputy_id}})
+            WHERE 1=1 {where} {deputy_where} {uf_where}
             RETURN coalesce(sum(e.valor), 0) AS total, count(e) AS count
             """,
             supplier_id=supplier_id,
             deputy_id=deputy_id,
             ano=ano,
             mes=mes,
+            uf=uf,
         ).single()
         return {"total": float(rec["total"] or 0), "expense_records": int(rec["count"] or 0)}
 
@@ -247,6 +257,7 @@ def expenses_for_supplier(
     deputy_id: Optional[int],
     ano: Optional[int],
     mes: Optional[int],
+    uf: Optional[str] = None,
     limit: int = 200,
     skip: int = 0,
     order_by: str = "data",
@@ -257,6 +268,7 @@ def expenses_for_supplier(
     """
     where = _period_where("e", ano, mes)
     deputy_where = "" if deputy_id is None else " AND e.deputy_id = $deputy_id"
+    uf_where = _uf_where("d", uf)
     ob = (order_by or "data").lower().strip()
     od = (order_dir or "desc").lower().strip()
     if od not in {"asc", "desc"}:
@@ -273,8 +285,8 @@ def expenses_for_supplier(
             f"""
             MATCH (s:Supplier {{id: $supplier_id}})
             MATCH (e:Expense)-[:PAID_TO]->(s)
-            WHERE 1=1 {where} {deputy_where}
-            OPTIONAL MATCH (d:Deputy {{id: e.deputy_id}})
+            MATCH (d:Deputy {{id: e.deputy_id}})
+            WHERE 1=1 {where} {deputy_where} {uf_where}
             RETURN
               e.key AS key,
               e.deputy_id AS deputy_id,
@@ -295,6 +307,7 @@ def expenses_for_supplier(
             deputy_id=deputy_id,
             ano=ano,
             mes=mes,
+            uf=uf,
             skip=int(skip),
             limit=int(limit),
         )
@@ -318,16 +331,18 @@ def expenses_for_supplier(
         return out
 
 
-def overview_totals(driver, ano: Optional[int], mes: Optional[int]) -> Dict[str, Any]:
+def overview_totals(driver, ano: Optional[int], mes: Optional[int], uf: Optional[str] = None) -> Dict[str, Any]:
     """
     Global totals for the selected period (across all deputies).
     """
     where = _period_where("e", ano, mes)
+    uf_where = _uf_where("d", uf)
     with driver.session() as session:
         rec = session.run(
             f"""
             MATCH (e:Expense)
-            WHERE 1=1 {where}
+            MATCH (d:Deputy {{id: e.deputy_id}})
+            WHERE 1=1 {where} {uf_where}
             RETURN
               coalesce(sum(e.valor), 0) AS total,
               count(e) AS expense_records,
@@ -335,6 +350,7 @@ def overview_totals(driver, ano: Optional[int], mes: Optional[int]) -> Dict[str,
             """,
             ano=ano,
             mes=mes,
+            uf=uf,
         ).single()
         return {
             "total": float(rec["total"] or 0),
@@ -347,6 +363,7 @@ def top_deputies_by_total(
     driver,
     ano: Optional[int],
     mes: Optional[int],
+    uf: Optional[str] = None,
     limit: int = 10,
     ascending: bool = False,
     min_total: float = 0.0,
@@ -356,12 +373,13 @@ def top_deputies_by_total(
     By default, includes totals == 0 unless min_total > 0.
     """
     where = _period_where("e", ano, mes)
+    uf_where = _uf_where("d", uf)
     order = "ASC" if ascending else "DESC"
     with driver.session() as session:
         res = session.run(
             f"""
             MATCH (d:Deputy)-[:MADE_EXPENSE]->(e:Expense)
-            WHERE 1=1 {where}
+            WHERE 1=1 {where} {uf_where}
             WITH d, coalesce(sum(e.valor), 0) AS total, count(e) AS expense_records
             WHERE total >= $min_total
             RETURN d.id AS deputy_id, d.nome AS deputy_nome, d.partido AS partido, d.uf AS uf, d.foto AS foto,
@@ -371,6 +389,7 @@ def top_deputies_by_total(
             """,
             ano=ano,
             mes=mes,
+            uf=uf,
             limit=int(limit),
             min_total=float(min_total),
         )
@@ -482,17 +501,19 @@ def expenses_for_deputy_by_type(
 
 
 def top_suppliers_global(
-    driver, ano: Optional[int], mes: Optional[int], limit: int = 10
+    driver, ano: Optional[int], mes: Optional[int], uf: Optional[str] = None, limit: int = 10
 ) -> List[Dict[str, Any]]:
     """
     Top suppliers across all deputies by total spent in period.
     """
     where = _period_where("e", ano, mes)
+    uf_where = _uf_where("d", uf)
     with driver.session() as session:
         res = session.run(
             f"""
             MATCH (e:Expense)-[:PAID_TO]->(s:Supplier)
-            WHERE 1=1 {where}
+            MATCH (d:Deputy {{id: e.deputy_id}})
+            WHERE 1=1 {where} {uf_where}
             RETURN s.id AS supplier_id, s.nome AS supplier_nome,
                    sum(e.valor) AS total,
                    count(e) AS expense_records,
@@ -502,6 +523,7 @@ def top_suppliers_global(
             """,
             ano=ano,
             mes=mes,
+            uf=uf,
             limit=int(limit),
         )
         out: List[Dict[str, Any]] = []

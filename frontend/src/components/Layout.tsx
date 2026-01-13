@@ -5,6 +5,9 @@ export function Layout({ children }: { children: ReactNode }) {
   const loc = useLocation();
   const isHome = loc.pathname === "/";
   const isBuscar = loc.pathname === "/buscar";
+  const isSobre = loc.pathname === "/sobre";
+  const isContato = loc.pathname === "/contato";
+  const isApoie = loc.pathname === "/apoie";
 
   return (
     <div className="min-h-screen">
@@ -46,6 +49,42 @@ export function Layout({ children }: { children: ReactNode }) {
             >
               Buscar deputado
             </Link>
+            <div className="pt-2">
+              <div className="px-3 pb-1 text-[10px] font-medium uppercase tracking-wide text-emerald-200/70">
+                Projeto
+              </div>
+              <Link
+                to="/apoie"
+                className={[
+                  "block rounded-md px-3 py-2 text-sm",
+                  isApoie ? "bg-emerald-900/60 font-medium" : "hover:bg-emerald-900/30",
+                ].join(" ")}
+              >
+                Apoie (Pix)
+              </Link>
+              <Link
+                to="/sobre"
+                className={[
+                  "block rounded-md px-3 py-2 text-sm",
+                  isSobre
+                    ? "bg-emerald-900/60 font-medium"
+                    : "hover:bg-emerald-900/30",
+                ].join(" ")}
+              >
+                Sobre
+              </Link>
+              <Link
+                to="/contato"
+                className={[
+                  "block rounded-md px-3 py-2 text-sm",
+                  isContato
+                    ? "bg-emerald-900/60 font-medium"
+                    : "hover:bg-emerald-900/30",
+                ].join(" ")}
+              >
+                Contato
+              </Link>
+            </div>
           </nav>
         </aside>
 
@@ -53,12 +92,15 @@ export function Layout({ children }: { children: ReactNode }) {
           <header className="sticky top-0 z-10 border-b border-emerald-100 bg-white/75 backdrop-blur">
             <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
               <div className="flex items-center gap-2">
+                <Link to="/">
+                
                 <img
                   src="/img/icon.png"
                   alt=""
                   className="h-12 w-100 rounded-sm object-contain"
                   loading="lazy"
                 />
+                </Link>
                 <Link to="/" className="font-medium text-slate-900 hover:text-emerald-900">
                   Dinheiro do povo
                 </Link>

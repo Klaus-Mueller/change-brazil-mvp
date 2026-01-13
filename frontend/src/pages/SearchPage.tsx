@@ -2,14 +2,15 @@ import { FormEvent, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError, searchDeputies } from "../api/client";
 import { Spinner } from "../components/Spinner";
+import { lastFullYear } from "../utils/date";
 
 export function SearchPage() {
   const nav = useNavigate();
-  const currentYear = useMemo(() => new Date().getFullYear(), []);
+  const defaultAno = useMemo(() => lastFullYear(), []);
 
   const [nome, setNome] = useState("");
   const [limit, setLimit] = useState(15);
-  const [ano, setAno] = useState(currentYear);
+  const [ano, setAno] = useState(defaultAno);
   const [mes, setMes] = useState<number | "">("");
 
   const [loading, setLoading] = useState(false);
@@ -70,7 +71,7 @@ export function SearchPage() {
               min={1900}
               max={2100}
               value={ano}
-              onChange={(e) => setAno(Number(e.target.value || currentYear))}
+              onChange={(e) => setAno(Number(e.target.value || defaultAno))}
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
             />
           </div>

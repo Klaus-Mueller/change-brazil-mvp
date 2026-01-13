@@ -4,9 +4,10 @@ import { ApiError, fetchJson } from "../api/client";
 import { Card } from "../components/Card";
 import { Spinner } from "../components/Spinner";
 import { formatBRL } from "../utils/format";
+import { lastFullYear } from "../utils/date";
 
 type OverviewPayload = {
-  period: { ano?: number | null; mes?: number | null };
+  period: { ano?: number | null; mes?: number | null; uf?: string | null };
   totals: { total: number; expense_records: number; deputies: number };
   top_spenders: Array<{
     deputy_id: number;
@@ -68,19 +69,54 @@ function DeputyAvatar({ nome, foto }: { nome: string; foto?: string | null }) {
   );
 }
 
+const UFS = [
+  "AC",
+  "AL",
+  "AP",
+  "AM",
+  "BA",
+  "CE",
+  "DF",
+  "ES",
+  "GO",
+  "MA",
+  "MT",
+  "MS",
+  "MG",
+  "PA",
+  "PB",
+  "PR",
+  "PE",
+  "PI",
+  "RJ",
+  "RN",
+  "RS",
+  "RO",
+  "RR",
+  "SC",
+  "SP",
+  "SE",
+  "TO",
+] as const;
+
 export function OverviewPage() {
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
 
-  const currentYear = useMemo(() => new Date().getFullYear(), []);
-  const initialAno = useMemo(() => Number(sp.get("ano") || currentYear), [sp, currentYear]);
+  const defaultAno = useMemo(() => lastFullYear(), []);
+  const initialAno = useMemo(() => Number(sp.get("ano") || defaultAno), [sp, defaultAno]);
   const initialMes = useMemo(() => {
     const v = sp.get("mes");
     return v ? Number(v) : "";
   }, [sp]);
+  const initialUf = useMemo(() => {
+    const v = (sp.get("uf") || "").trim().toUpperCase();
+    return v && v.length === 2 ? v : "";
+  }, [sp]);
 
   const [ano, setAno] = useState<number>(initialAno);
   const [mes, setMes] = useState<number | "">(initialMes);
+  const [uf, setUf] = useState<string>(initialUf);
 
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -91,9 +127,11 @@ export function OverviewPage() {
     qp.set("ano", String(ano));
     if (mes) qp.set("mes", String(mes));
     else qp.delete("mes");
+    if (uf) qp.set("uf", uf);
+    else qp.delete("uf");
     setSp(qp, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ano, mes]);
+  }, [ano, mes, uf]);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,6 +142,7 @@ export function OverviewPage() {
         const qp = new URLSearchParams();
         qp.set("ano", String(ano));
         if (mes) qp.set("mes", String(mes));
+        if (uf) qp.set("uf", uf);
         const payload = await fetchJson<OverviewPayload>(`/overview?${qp.toString()}`);
         if (!cancelled) setData(payload);
       } catch (e) {
@@ -117,7 +156,7 @@ export function OverviewPage() {
     return () => {
       cancelled = true;
     };
-  }, [ano, mes]);
+  }, [ano, mes, uf]);
 
   return (
     <div className="space-y-6">
@@ -130,7 +169,7 @@ export function OverviewPage() {
           </div>
         </div>
         <div className="rounded-xl border border-emerald-100 bg-white p-3 shadow-sm">
-          <div className="grid gap-2 md:grid-cols-2">
+          <div className="grid gap-2 md:grid-cols-3">
             <label className="text-xs font-medium text-slate-600">
               Ano
               <input
@@ -156,6 +195,21 @@ export function OverviewPage() {
                 placeholder="(opcional)"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
               />
+            </label>
+            <label className="text-xs font-medium text-slate-600">
+              Estado (UF)
+              <select
+                value={uf}
+                onChange={(e) => setUf(String(e.target.value || "").toUpperCase())}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
+              >
+                <option value="">Todos</option>
+                {UFS.map((x) => (
+                  <option key={x} value={x}>
+                    {x}
+                  </option>
+                ))}
+              </select>
             </label>
           </div>
         </div>
@@ -285,7 +339,7 @@ export function OverviewPage() {
             </div>
 
             <div className="rounded-xl border border-emerald-100 bg-white p-4 shadow-sm">
-              <div className="mb-2 text-sm font-semibold">Top 10 fornecedores (global)</div>
+              <div className="mb-2 text-sm font-semibold">Top 10 fornecedores</div>
               <div className="overflow-auto">
                 <table className="min-w-full text-sm">
                   <thead className="text-left text-xs uppercase tracking-wide text-slate-500">

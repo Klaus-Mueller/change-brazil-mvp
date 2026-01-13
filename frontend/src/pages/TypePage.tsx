@@ -7,6 +7,7 @@ import {
 } from "../api/client";
 import { Spinner } from "../components/Spinner";
 import { formatBRL } from "../utils/format";
+import { lastFullYear } from "../utils/date";
 
 function fmtDate(s?: string | null) {
   if (!s) return "—";
@@ -48,7 +49,7 @@ export function TypePage() {
       setLoading(true);
       try {
         const payload = await getDeputyExpensesByType(deputyId, tipo, {
-          ano,
+          ano: ano ?? lastFullYear(),
           mes,
           limit: 250,
           skip: 0,
@@ -74,7 +75,7 @@ export function TypePage() {
     };
   }, [deputyId, tipo, ano, mes, orderBy, orderDir]);
 
-  const backToDeputy = `/deputados/${deputyId}?ano=${ano || new Date().getFullYear()}${
+  const backToDeputy = `/deputados/${deputyId}?ano=${ano ?? lastFullYear()}${
     mes ? `&mes=${mes}` : ""
   }`;
 

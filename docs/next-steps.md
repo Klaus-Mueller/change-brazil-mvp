@@ -1,100 +1,51 @@
-## Próximos passos (conteúdo gerado a partir do Neo4j)
+## Próximos passos (deploy POC na AWS)
 
-Objetivo: gerar **posts em texto** (sem imagem por enquanto) com base em dados públicos já ingeridos no Neo4j, de forma **auditável** (com links para detalhamento e, quando possível, `url_documento`).
-
-Decisões iniciais:
-- **Formato inicial**: Top 10 (rápido e repetível)
-- **Período inicial**: **2025** (único ano ingerido agora)
-- **Output**: texto pronto para copiar/colar em redes sociais
+Decisões para o POC:
+- **Neo4j**: será **AuraDB** (gerenciado)
+- **Site**: **público**
+- **Domínio/HTTPS**: será o **último passo**
 
 ---
 
-## 1) Definir o “template” do post (sem IA primeiro)
+### 1) Infra (Terraform)
 
-Antes de LLM, deixe o formato determinístico para ser consistente e evitar “alucinação”.
+Objetivo: subir uma EC2 que rode **backend + nginx** e sirva o frontend, com rede e segurança corretas.
 
-Exemplo de template (Top 10 — 2025):
+- Criar **VPC + Subnet pública + Internet Gateway + Route Table**
+- Criar **Security Group**:
+  - liberar **80/443** para o público
+  - (opcional) liberar **22** somente para seu IP, ou preferir **SSM** (sem SSH)
+  - **não expor** `8000` (FastAPI) publicamente
+- Criar **EC2** (Ubuntu 22.04) + **IAM Role** com `AmazonSSMManagedInstanceCore`
+- Tags de custo (em tudo): `Project=dinheiro-do-povo`, `Env=poc`, `Owner=...`
+- (recomendado) Backend de state: **S3 + DynamoDB lock**
 
-- **Título**: “Top 10 deputados que mais gastaram em 2025”
-- **Corpo**:
-  - “No ano de 2025, estes foram os 10 deputados com maior total de despesas registradas.”
-  - Lista numerada com `nome (partido/uf) — R$ total`
-- **Como auditar**:
-  - “Abra o dashboard do deputado e clique em fornecedores/tipos para ver despesas e comprovantes (`url_documento`).”
-  - Links diretos para a UI (por deputado): `/deputados/{id}?ano=2025`
-- **Disclaimer** (sempre):
-  - “Indicadores quantitativos baseados em dados públicos oficiais. Não é acusação.”
-
----
-
-## 2) Reaproveitar o que já existe hoje (caminho mais rápido)
-
-Hoje o sistema já tem:
-- `GET /overview?ano=2025` → já retorna Top gastadores (ranking) e totais globais
-- Páginas de auditoria:
-  - Fornecedor: `/fornecedores/:id?...` (lista despesas + `url_documento`)
-  - Tipo: `/deputados/:id/tipos/:tipo?...` (lista despesas + `url_documento`)
-
-Ou seja, dá para publicar Top 10 **já** usando os dados do `/overview` + links de auditoria.
+**Detalhes completos**: ver `docs/terraform.md`.
 
 ---
 
-## 3) Criar um endpoint “gerador de post” (primeira versão, sem IA)
+### 2) Deploy da aplicação na EC2
 
-Adicionar no backend um endpoint que retorna o texto pronto:
-
-- `GET /posts/top-deputies?ano=2025`
-
-Resposta sugerida:
-```json
-{
-  "title": "Top 10 deputados que mais gastaram em 2025",
-  "text": "…texto final pronto…",
-  "period": {"ano": 2025},
-  "data": {
-    "ranking": [{"deputy_id": 123, "nome": "...", "total": 12345.67}]
-  },
-  "sources": {
-    "api": [{"endpoint": "/deputados/{id}/despesas", "params": {"ano": 2025}}],
-    "ui_audit": ["/deputados/123?ano=2025"]
-  }
-}
-```
-
-Benefícios:
-- você consegue gerar textos consistentes
-- vira base para “IA escrever melhor” depois, sem mudar o pipeline de dados
+- **Backend (FastAPI)** rodando em `127.0.0.1:8000` (porta não pública)
+- **Nginx** servindo o frontend (Vite build) e proxyando `/api/*` para `127.0.0.1:8000`
+- Configurar env vars do backend:
+  - `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD` (Aura)
+  - `INGEST_API_KEY` (para proteger ingestão)
 
 ---
 
-## 4) Auditabilidade mais forte (fase 2, ainda rápida)
+### 3) Operação inicial (sem domínio)
 
-Para cada deputado do Top 10, anexar 1–3 despesas “auditáveis”:
-- maior despesa do ano com `url_documento` disponível (se existir)
-- incluir `fornecedor`, `data_documento`, `valor`, `url_documento`
-
-Isso permite que o post tenha links reais de comprovantes.
-
----
-
-## 5) Só depois: adicionar IA (LLM) como “camada editorial”
-
-Quando o pipeline estiver sólido, a IA entra para:
-- melhorar clareza/linguagem
-- adaptar para diferentes redes (X/Instagram/Threads)
-- manter um tom “popular e auditável”
-
-Regra de ouro:
-- a IA recebe **apenas JSON estruturado** (ranking + fontes + links)
-- a IA não inventa números nem interpretações acusatórias
+- Acessar via **IP público** da EC2 (HTTP)
+- Confirmar:
+  - UI abre
+  - `/api/health` responde
+  - ingestão funciona apenas com `X-Ingest-Key`
 
 ---
 
-## 6) Operação (publicação)
+### 4) Domínio + HTTPS (último passo)
 
-Versão inicial:
-- gerar texto → copiar/colar manualmente
-
-Versão depois:
-- “fila de drafts” (salvar JSON + texto + timestamp)
-- revisão humana antes de publicar
+- Comprar domínio (Route53 ou outro)
+- Apontar DNS para o IP/ALB (se usar)
+- Habilitar HTTPS (Let’s Encrypt no Nginx ou ALB+ACM)

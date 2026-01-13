@@ -11,8 +11,24 @@ __pycache__/
 .env
 .env.*
 
+## Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+crash.log
+crash.*.log
+
+## Private keys (NEVER commit)
+infra/terraform/key/
+*.pem
+*.ppk
+
 dist/
 build/
 *.egg-info/
+
+
+docs/
 
 

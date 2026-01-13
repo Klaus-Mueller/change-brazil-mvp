@@ -12,6 +12,7 @@ class Settings:
     neo4j_uri: str
     neo4j_user: str
     neo4j_password: str
+    ingest_api_key: str
     # Neo4j driver tuning (seconds unless noted)
     neo4j_max_connection_lifetime_s: int
     neo4j_liveness_check_timeout_s: int
@@ -40,12 +41,14 @@ def load_settings() -> Settings:
     neo4j_max_connection_pool_size = int(os.getenv("NEO4J_MAX_CONNECTION_POOL_SIZE", "50"))
     neo4j_max_transaction_retry_time_s = int(os.getenv("NEO4J_MAX_TRANSACTION_RETRY_TIME_S", "60"))
     neo4j_write_retries = int(os.getenv("NEO4J_WRITE_RETRIES", "5"))
+    ingest_api_key = os.getenv("INGEST_API_KEY", "").strip()
 
     return Settings(
         camara_api_base_url=camara_api_base_url.rstrip("/"),
         neo4j_uri=neo4j_uri,
         neo4j_user=neo4j_user,
         neo4j_password=neo4j_password,
+        ingest_api_key=ingest_api_key,
         neo4j_max_connection_lifetime_s=neo4j_max_connection_lifetime_s,
         neo4j_liveness_check_timeout_s=neo4j_liveness_check_timeout_s,
         neo4j_connection_acquisition_timeout_s=neo4j_connection_acquisition_timeout_s,
