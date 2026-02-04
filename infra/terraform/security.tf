@@ -1,7 +1,7 @@
 resource "aws_security_group" "web" {
   name        = "${var.project}-${var.env}-web"
   description = "Public web (80/443) only. Backend is proxied internally."
-  vpc_id      = aws_vpc.main.id
+  vpc_id      = var.existing_vpc_id != "" ? var.existing_vpc_id : aws_vpc.main[0].id
 
   ingress {
     description = "HTTP"

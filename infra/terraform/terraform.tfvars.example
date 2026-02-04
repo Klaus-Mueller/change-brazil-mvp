@@ -11,5 +11,5 @@ aura_neo4j_uri       = "neo4j+s://<AURA_INSTANCE>.databases.neo4j.io"
 aura_neo4j_user      = "neo4j"
 aura_neo4j_password  = "<NEO4J_PASSWORD>"
 ssh_key_name         = "<AWS_KEY_PAIR_NAME>" # or "" if you don't use SSH
-artifacts_bucket_name = "<S3_BUCKET_NAME>"   # optional; "" => Terraform creates one
+artifacts_bucket_name = "klaus-aws-s3"        # existing bucket (create manually)
 

@@ -21,12 +21,13 @@ resource "aws_iam_role_policy_attachment" "ssm" {
 }
 
 data "aws_iam_policy_document" "s3_read_artifacts" {
+  count = var.artifacts_bucket_name != "" ? 1 : 0
   statement {
     effect = "Allow"
     actions = [
       "s3:GetObject",
     ]
-    resources = ["${aws_s3_bucket.artifacts.arn}/*"]
+    resources = ["arn:aws:s3:::${var.artifacts_bucket_name}/*"]
   }
 
   statement {
@@ -35,20 +36,20 @@ data "aws_iam_policy_document" "s3_read_artifacts" {
       "s3:ListBucket",
       "s3:GetBucketLocation",
     ]
-    resources = [aws_s3_bucket.artifacts.arn]
+    resources = ["arn:aws:s3:::${var.artifacts_bucket_name}"]
   }
 }
 
 resource "aws_iam_role_policy" "s3_read_artifacts" {
+  count  = var.artifacts_bucket_name != "" ? 1 : 0
   name   = "${var.project}-${var.env}-s3-read-artifacts"
   role   = aws_iam_role.ec2_role.id
-  policy = data.aws_iam_policy_document.s3_read_artifacts.json
+  policy = data.aws_iam_policy_document.s3_read_artifacts[0].json
 }
 
 resource "aws_iam_instance_profile" "ec2_profile" {
   name = "${var.project}-${var.env}-ec2-profile"
   role = aws_iam_role.ec2_role.name
-  tags = local.tags
 }
 
 
